@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -107,7 +108,7 @@ fun ProjectsGallery(
 
 @Composable
 private fun HomeNav(icon: String, label: String, active: Boolean, click: () -> Unit) {
-    Column(Modifier.clickable(click), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.clickable { click() }, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(icon, color = if (active) Pink else Color(0xFFAAAAAA), fontSize = 20.sp)
         Text(label, color = if (active) Pink else Color(0xFFAAAAAA), fontSize = 10.sp)
     }
@@ -165,7 +166,7 @@ fun CreateProjectScreen(
         Spacer(Modifier.height(20.dp))
         Text("Format", color = Pink, fontSize = 15.sp)
         Row(Modifier.fillMaxWidth()) {
-            Text("Choose canvas size", color = Color.White, Modifier.weight(1f))
+            Text("Choose canvas size", color = Color.White, modifier = Modifier.weight(1f))
             Text("${size.first}×${size.second}", color = Pink, modifier = Modifier.clickable {
                 val options = AssetLibrary.canvasSizes
                 val i = options.indexOfFirst { it.second == size }
@@ -173,7 +174,7 @@ fun CreateProjectScreen(
             })
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-            Text("Choose frames per second", color = Color.White, Modifier.weight(1f))
+            Text("Choose frames per second", color = Color.White, modifier = Modifier.weight(1f))
             Text("$fps FPS", color = Pink, modifier = Modifier.clickable { fps = if (fps >= 40) 1 else fps + 1 })
         }
         Spacer(Modifier.weight(1f))
