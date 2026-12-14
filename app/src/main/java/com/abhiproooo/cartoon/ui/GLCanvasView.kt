@@ -123,6 +123,17 @@ class GLCanvasView @JvmOverloads constructor(
 
     private fun h(s: CartoonState): Long = s.frames[s.currentFrame].handles[s.currentLayer]
 
+    /** Import a picture into the active layer, fitted to the canvas. */
+    fun importBitmap(source: Bitmap) {
+        val s = state ?: return
+        s.snapshot()
+        val fitted = Bitmap.createScaledBitmap(source, s.width, s.height, true)
+        val px = IntArray(s.width * s.height)
+        fitted.getPixels(px, 0, s.width, 0, 0, s.width, s.height)
+        NativeEngine.nativeSetPixels(h(s), px)
+        refresh()
+    }
+
     fun commitText(text: String, x: Float, y: Float, size: Float, color: Int) {
         val s = state ?: return
         s.snapshot()

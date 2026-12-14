@@ -237,8 +237,8 @@ class CartoonState(width: Int = 720, height: Int = 720) {
 
     fun removeText(id: Long) { textItems.removeAll { it.id == id } }
 
-    fun addAudio(name: String, start: Int, duration: Int) {
-        audioTracks.add(AudioTrack(System.nanoTime(), name, start, duration))
+    fun addAudio(name: String, start: Int, duration: Int, path: String? = null) {
+        audioTracks.add(AudioTrack(System.nanoTime(), name, start, duration, path = path))
     }
 
     fun removeAudio(id: Long) { audioTracks.removeAll { it.id == id } }

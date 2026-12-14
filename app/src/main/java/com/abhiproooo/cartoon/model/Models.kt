@@ -94,6 +94,7 @@ data class TextItem(
 data class AudioTrack(
     val id: Long, val name: String, val startFrame: Int,
     val durationFrames: Int, val volume: Float = 1f,
+    val path: String? = null,
 )
 
 /** Project metadata for save/load. */

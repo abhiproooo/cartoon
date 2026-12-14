@@ -1,6 +1,8 @@
 package com.abhiproooo.cartoon.ui
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaRecorder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -58,6 +60,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -73,6 +76,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
 import com.abhiproooo.cartoon.engine.CartoonState
 import com.abhiproooo.cartoon.engine.NativeEngine
 import com.abhiproooo.cartoon.export.Exporter
@@ -84,13 +88,16 @@ import com.abhiproooo.cartoon.model.OnionMode
 import com.abhiproooo.cartoon.model.Tool
 import kotlinx.coroutines.delay
 
-private val Pink = Color(0xFFFF3366)
-private val Dark = Color(0xFF2B2B2D)
-private val Darker = Color(0xFF232325)
-private val Pill = Color(0xFF1E1E20)
+internal val Pink = Color(0xFFFF3366)
+internal val Dark = Color(0xFF2B2B2D)
+internal val Darker = Color(0xFF232325)
+internal val Pill = Color(0xFF1E1E20)
 
 @Composable
 fun CartoonApp(state: CartoonState) {
+    val context = LocalContext.current
+    var screen by remember { mutableStateOf("gallery") }
+    val projects = remember { mutableStateListOf<ProjectCard>() }
     var mode by remember { mutableStateOf("Classic") }
     var panelHeight by remember { mutableFloatStateOf(220f) }
     var showExport by remember { mutableStateOf(false) }
@@ -100,6 +107,55 @@ fun CartoonApp(state: CartoonState) {
     var showBrushSheet by remember { mutableStateOf(true) }
     val canvasRef = remember { mutableStateOf<GLCanvasView?>(null) }
     val clipboard = remember { mutableStateOf<IntArray?>(null) }
+
+    var isRecording by remember { mutableStateOf(false) }
+    var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var audioPath by remember { mutableStateOf("") }
+
+    fun startRecording() {
+        val file = java.io.File(context.cacheDir, "audio_${System.currentTimeMillis()}.3gp")
+        val r = MediaRecorder().apply {
+            setAudioSource(MediaRecorder.AudioSource.MIC)
+            setOutputFormat(MediaRecorder.OutputFormat.THREE_GPP)
+            setAudioEncoder(MediaRecorder.AudioEncoder.AMR_NB)
+            setOutputFile(file.absolutePath)
+            prepare(); start()
+        }
+        recorder = r
+        audioPath = file.absolutePath
+        isRecording = true
+    }
+
+    fun stopRecording() {
+        runCatching { recorder?.stop(); recorder?.release() }
+        recorder = null
+        isRecording = false
+        state.addAudio("Recording ${state.audioTracks.size + 1}", state.currentFrame, 12, audioPath)
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> if (granted) startRecording() }
+
+    val imageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let {
+            context.contentResolver.openInputStream(it)?.use { stream ->
+                BitmapFactory.decodeStream(stream)?.let { bmp -> canvasRef.value?.importBitmap(bmp) }
+            }
+        }
+    }
+
+    if (screen == "gallery") {
+        ProjectsGallery(projects, onOpen = { screen = "editor" }, onCreate = { screen = "create" })
+        return
+    }
+    if (screen == "create") {
+        CreateProjectScreen(onCreate = { name, bg, w, h, f ->
+            state.projectName = name; state.background = bg; state.fps = f; state.scaleCanvas(w, h)
+            screen = "editor"
+        }, onCancel = { screen = "gallery" })
+        return
+    }
 
     LaunchedEffect(state.playing, state.fps, state.frames.size) {
         if (state.playing) while (state.playing) {
@@ -112,7 +168,18 @@ fun CartoonApp(state: CartoonState) {
     CartoonTheme {
         Surface(Modifier.fillMaxSize(), color = Dark) {
             Column(Modifier.fillMaxSize()) {
-                FlipTopBar(state, mode, { mode = it }, onMenu = { showSettings = true })
+                FlipTopBar(state, mode, { mode = it }, onMenu = { showSettings = true }, onClose = {
+                    val thumb = Bitmap.createScaledBitmap(
+                        NativeEngine.frameBitmap(state.width, state.height,
+                            state.frames[state.currentFrame], state.layers, state.backgroundArgb()),
+                        200, 200, true)
+                    val card = ProjectCard(state.projectName, thumb, state.fps,
+                        state.frames.size / state.fps.coerceAtLeast(1))
+                    val idx = projects.indexOfFirst { it.name == state.projectName }
+                    if (idx >= 0) projects[idx] = card else projects.add(card)
+                    state.playing = false
+                    screen = "gallery"
+                })
 
                 // horizontal tool pill
                 ToolPill(state, showBrushSheet) { showBrushSheet = it }
@@ -136,9 +203,13 @@ fun CartoonApp(state: CartoonState) {
                 // draggable lower panel
                 TimelinePanel(state, panelHeight, { panelHeight = it }, clipboard, canvasRef)
 
-                BottomActionBar(state, clipboard, canvasRef, onImageVideo = { /* import */ }, onAddAudio = {
-                    state.addAudio("Recording ${state.audioTracks.size + 1}", state.currentFrame, 12)
-                })
+                BottomActionBar(state, clipboard, canvasRef,
+                    onImageVideo = { imageLauncher.launch("image/*") },
+                    onAddAudio = {
+                        if (isRecording) stopRecording()
+                        else permissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+                    },
+                    recording = isRecording)
             }
 
             if (showBrushSheet && state.tool in listOf(Tool.BRUSH, Tool.ERASER, Tool.FILL, Tool.SMUDGE, Tool.BLUR)) {
@@ -158,10 +229,10 @@ fun CartoonApp(state: CartoonState) {
 }
 
 @Composable
-private fun FlipTopBar(s: CartoonState, mode: String, onMode: (String) -> Unit, onMenu: () -> Unit) {
+private fun FlipTopBar(s: CartoonState, mode: String, onMode: (String) -> Unit, onMenu: () -> Unit, onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(64.dp).background(Darker).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = {}) { Icon(Icons.Default.Close, "Close", tint = Color.White) }
+        IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close", tint = Color.White) }
         Text("💎", fontSize = 26.sp, color = Pink)
         Spacer(Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -254,24 +325,39 @@ private fun TimelinePanel(s: CartoonState, height: Float, onHeight: (Float) -> U
             }
         }
 
-        // layer + audio tracks with playhead
-        Row(Modifier.fillMaxWidth().weight(1f)) {
-            Column(Modifier.width(88.dp).verticalScroll(rememberScrollState())) {
-                TrackHeader("Layer", onClick = { s.addLayer() })
-                TrackHeader("Audio", onClick = { s.addAudio("Track ${s.audioTracks.size + 1}", s.currentFrame, 12) })
-            }
-            Box(Modifier.weight(1f).background(Dark)) {
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    repeat(maxOf(s.frames.size, 6)) { i ->
-                        val cellColor = if (i < s.frames.size && i == s.currentFrame) Color(0x33FF3366) else Color(0xFF222224)
-                        Box(Modifier.size(96.dp, 58.dp).padding(2.dp).clip(RoundedCornerShape(10.dp))
-                                .background(cellColor)
-                                .clickable { if (i < s.frames.size) s.selectFrame(i) })
+        // layer + audio track rows with playhead
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            Row(Modifier.fillMaxSize()) {
+                Column(Modifier.width(88.dp).verticalScroll(rememberScrollState())) {
+                    s.layers.forEachIndexed { i, l ->
+                        TrackHeader(l.name, onClick = { s.currentLayer = i })
+                    }
+                    s.audioTracks.forEach { t -> TrackHeader("Audio", onClick = {}) }
+                    TrackHeader("+ Layer", onClick = { s.addLayer() })
+                }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).background(Dark)) {
+                    s.layers.indices.forEach { li ->
+                        Row(Modifier.horizontalScroll(rememberScrollState())) {
+                            repeat(maxOf(s.frames.size, 6)) { i ->
+                                val active = i < s.frames.size && i == s.currentFrame
+                                val cellColor = if (active) Color(0x33FF3366) else Color(0xFF222224)
+                                Box(Modifier.size(96.dp, 58.dp).padding(2.dp).clip(RoundedCornerShape(10.dp))
+                                        .background(cellColor)
+                                        .clickable { if (i < s.frames.size) { s.selectFrame(i); s.currentLayer = li } })
+                            }
+                        }
+                    }
+                    s.audioTracks.forEach { t ->
+                        Row(Modifier.horizontalScroll(rememberScrollState())) {
+                            repeat(maxOf(s.frames.size, 6)) { i ->
+                                Box(Modifier.size(96.dp, 40.dp).padding(2.dp).clip(RoundedCornerShape(8.dp))
+                                        .background(if (i >= t.startFrame && i < t.startFrame + t.durationFrames) Color(0x33FF3366) else Color(0xFF222224)))
+                            }
+                        }
                     }
                 }
-                // playhead
-                Box(Modifier.offset(x = (s.currentFrame * 96).dp).width(2.dp).fillMaxHeight().background(Pink))
             }
+            Box(Modifier.offset(x = (88 + s.currentFrame * 96).dp).width(2.dp).fillMaxHeight().background(Pink))
         }
     }
 }
@@ -287,7 +373,7 @@ private fun TrackHeader(label: String, onClick: () -> Unit) {
 @Composable
 private fun BottomActionBar(s: CartoonState, clipboard: androidx.compose.runtime.MutableState<IntArray?>,
                             canvasRef: androidx.compose.runtime.MutableState<GLCanvasView?>,
-                            onImageVideo: () -> Unit, onAddAudio: () -> Unit) {
+                            onImageVideo: () -> Unit, onAddAudio: () -> Unit, recording: Boolean = false) {
     Row(Modifier.fillMaxWidth().height(64.dp).background(Darker).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
         Action(Icons.Default.Undo, "Undo") { s.undo(); canvasRef.value?.refresh() }
@@ -295,7 +381,7 @@ private fun BottomActionBar(s: CartoonState, clipboard: androidx.compose.runtime
         Action(Icons.Default.ContentCopy, "Copy") { clipboard.value = s.copyFrame() }
         Action(Icons.Default.ContentCopy, "Paste") { clipboard.value?.let { s.pasteFrame(pixels = it); canvasRef.value?.refresh() } }
         Action(Icons.Default.Image, "Image/Video", onImageVideo)
-        Action(Icons.Default.Edit, "Add audio", onAddAudio)
+        Action(Icons.Default.Edit, if (recording) "Stop audio" else "Add audio", onAddAudio)
     }
 }
 
@@ -343,7 +429,7 @@ private fun SettingsDialog(s: CartoonState, dismiss: () -> Unit, onExport: () ->
                 OutlinedTextField(value = s.projectName, onValueChange = { s.projectName = it }, label = { Text("Name") })
                 Row { BackgroundPreset.entries.forEach { b -> Button(onClick = { s.background = b }, Modifier.padding(2.dp)) { Text(b.name.take(4)) } } }
                 Row { OnionMode.entries.forEach { o -> Button(onClick = { s.onionMode = o }, Modifier.padding(2.dp)) { Text(o.name.take(4)) } } }
-                SliderLabel("FPS", s.fps.toFloat(), 1f, 30f) { s.fps = it.toInt() }
+                SliderLabel("FPS", s.fps.toFloat(), 1f, 40f) { s.fps = it.toInt() }
                 SliderLabel("Onion", s.onionOpacity, 0f, 1f) { s.onionOpacity = it }
                 AssetLibrary.canvasSizes.take(4).forEach { (n, sz) ->
                     Button(onClick = { s.scaleCanvas(sz.first, sz.second); refresh() }, Modifier.fillMaxWidth()) { Text("$n ${sz.first}×${sz.second}") }
