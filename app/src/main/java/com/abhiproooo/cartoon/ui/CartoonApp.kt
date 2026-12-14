@@ -195,16 +195,16 @@ private fun DockerButton(label: String, id: Docker, current: Docker, onDocker: (
 private fun ToolRail(s: CartoonState) {
     Column(Modifier.background(MaterialTheme.colorScheme.surface).padding(4.dp)
             .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        ToolButton(Icons.Default.Brush, "Brush", s.tool == Tool.BRUSH) { s.setTool(Tool.BRUSH) }
-        ToolButton(Icons.Default.Edit, "Eraser", s.tool == Tool.ERASER) { s.setTool(Tool.ERASER) }
-        ToolButton(Icons.Default.FormatColorFill, "Fill", s.tool == Tool.FILL) { s.setTool(Tool.FILL) }
-        ToolButton(Icons.Default.Brush, "Smudge", s.tool == Tool.SMUDGE) { s.setTool(Tool.SMUDGE) }
-        ToolButton(Icons.Default.Brush, "Blur", s.tool == Tool.BLUR) { s.setTool(Tool.BLUR) }
-        ToolButton(Icons.Default.Palette, "Eyedropper", s.tool == Tool.EYEDROPPER) { s.setTool(Tool.EYEDROPPER) }
-        ToolButton(Icons.Default.TextFields, "Text", s.tool == Tool.TEXT) { s.setTool(Tool.TEXT) }
-        ToolButton(Icons.Default.Edit, "Line", s.tool == Tool.SHAPE) { s.setTool(Tool.SHAPE) }
-        ToolButton(Icons.Default.GridOn, "Move", s.tool == Tool.MOVE) { s.setTool(Tool.MOVE) }
-        ToolButton(Icons.Default.Add, "Zoom", s.tool == Tool.ZOOM) { s.setTool(Tool.ZOOM) }
+        ToolButton(Icons.Default.Brush, "Brush", s.tool == Tool.BRUSH) { s.chooseTool(Tool.BRUSH) }
+        ToolButton(Icons.Default.Edit, "Eraser", s.tool == Tool.ERASER) { s.chooseTool(Tool.ERASER) }
+        ToolButton(Icons.Default.FormatColorFill, "Fill", s.tool == Tool.FILL) { s.chooseTool(Tool.FILL) }
+        ToolButton(Icons.Default.Brush, "Smudge", s.tool == Tool.SMUDGE) { s.chooseTool(Tool.SMUDGE) }
+        ToolButton(Icons.Default.Brush, "Blur", s.tool == Tool.BLUR) { s.chooseTool(Tool.BLUR) }
+        ToolButton(Icons.Default.Palette, "Eyedropper", s.tool == Tool.EYEDROPPER) { s.chooseTool(Tool.EYEDROPPER) }
+        ToolButton(Icons.Default.TextFields, "Text", s.tool == Tool.TEXT) { s.chooseTool(Tool.TEXT) }
+        ToolButton(Icons.Default.Edit, "Line", s.tool == Tool.SHAPE) { s.chooseTool(Tool.SHAPE) }
+        ToolButton(Icons.Default.GridOn, "Move", s.tool == Tool.MOVE) { s.chooseTool(Tool.MOVE) }
+        ToolButton(Icons.Default.Add, "Zoom", s.tool == Tool.ZOOM) { s.chooseTool(Tool.ZOOM) }
     }
 }
 
@@ -232,7 +232,7 @@ private fun BrushDocker(s: CartoonState, modifier: Modifier) = DockerShell("Brus
         AssetLibrary.brushes.forEach { b ->
             Row(Modifier.fillMaxWidth().padding(2.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (s.brush.name == b.name) MaterialTheme.colorScheme.primary.copy(0.25f) else Color.Transparent)
-                    .clickable { s.setBrush(b) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    .clickable { s.chooseBrush(b) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(18.dp).background(Color(b.name.hashCode() or 0xFF000000.toInt())))
                 Spacer(Modifier.width(8.dp)); Text(b.name, style = MaterialTheme.typography.labelMedium)
             }

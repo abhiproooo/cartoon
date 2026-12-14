@@ -105,7 +105,7 @@ class CartoonState(width: Int = 720, height: Int = 720) {
         NativeEngine.nativeSetPixels(handle(), redoStack.removeLast())
     }
 
-    fun setBrush(b: Brush) {
+    fun chooseBrush(b: Brush) {
         brush = b
         tool = when (b.type) {
             BrushType.ERASER -> Tool.ERASER
@@ -118,7 +118,7 @@ class CartoonState(width: Int = 720, height: Int = 720) {
         stabilizer = b.stabilizer
     }
 
-    fun setTool(t: Tool) {
+    fun chooseTool(t: Tool) {
         tool = t
         brush = when (t) {
             Tool.ERASER -> BrushLibrary.brushes[6]
