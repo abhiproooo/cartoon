@@ -341,4 +341,85 @@ JNIEXPORT jint JNICALL Java_com_abhiproooo_cartoon_engine_NativeEngine_nativeHei
     return L ? L->h : 0;
 }
 
+JNIEXPORT void JNICALL Java_com_abhiproooo_cartoon_engine_NativeEngine_nativeMergeDown(
+        JNIEnv*, jclass, jlong dstHandle, jlong srcHandle, jfloat opacity) {
+    Layer* dst = layer_from(dstHandle);
+    Layer* src = layer_from(srcHandle);
+    if (!dst || !src) return;
+    size_t n = std::min(dst->px.size(), src->px.size());
+    for (size_t i = 0; i < n; ++i) {
+        dst->px[i] = blend(dst->px[i], src->px[i], opacity);
+    }
+}
+
+JNIEXPORT void JNICALL Java_com_abhiproooo_cartoon_engine_NativeEngine_nativeGlow(
+        JNIEnv*, jclass, jlong handle, jint color, jfloat size, jfloat hardness, jfloat alpha) {
+    Layer* L = layer_from(handle);
+    if (!L || size <= 0.f) return;
+    std::vector<Pixel> src = L->px;
+    int r = (int)std::ceil(size);
+    for (int y = 0; y < L->h; ++y) {
+        for (int x = 0; x < L->w; ++x) {
+            Pixel p = src[y * L->w + x];
+            if (a_of(p) == 0) continue;
+            for (int yy = std::max(0, y - r); yy <= std::min(L->h - 1, y + r); ++yy) {
+                for (int xx = std::max(0, x - r); xx <= std::min(L->w - 1, x + r); ++xx) {
+                    float d = std::sqrt((float)(xx - x) * (xx - x) + (float)(yy - y) * (yy - y));
+                    if (d > size) continue;
+                    float f = std::pow(1.0f - d / size, 1.0f + hardness * 4.0f);
+                    L->px[yy * L->w + xx] = blend(L->px[yy * L->w + xx], (Pixel)color, f * alpha * 0.35f);
+                }
+            }
+        }
+    }
+}
+
+JNIEXPORT void JNICALL Java_com_abhiproooo_cartoon_engine_NativeEngine_nativePixelate(
+        JNIEnv*, jclass, jlong handle, jfloat size) {
+    Layer* L = layer_from(handle);
+    if (!L || size < 1.f) return;
+    int s = (int)size;
+    std::vector<Pixel> src = L->px;
+    for (int y = 0; y < L->h; y += s) {
+        for (int x = 0; x < L->w; x += s) {
+            Pixel c = src[y * L->w + x];
+            for (int yy = y; yy < std::min(L->h, y + s); ++yy)
+                for (int xx = x; xx < std::min(L->w, x + s); ++xx)
+                    L->px[yy * L->w + xx] = c;
+        }
+    }
+}
+
+JNIEXPORT jlong JNICALL Java_com_abhiproooo_cartoon_engine_NativeEngine_nativeScaled(
+        JNIEnv*, jclass, jlong handle, jint nw, jint nh) {
+    Layer* L = layer_from(handle);
+    if (!L || nw <= 0 || nh <= 0) return 0;
+    Layer* out = new Layer();
+    out->w = nw; out->h = nh;
+    out->px.assign((size_t)nw * nh, 0u);
+    float sx = (float)L->w / nw, sy = (float)L->h / nh;
+    for (int y = 0; y < nh; ++y) {
+        for (int x = 0; x < nw; ++x) {
+            int ox = std::min(L->w - 1, (int)(x * sx));
+            int oy = std::min(L->h - 1, (int)(y * sy));
+            out->px[y * nw + x] = L->px[oy * L->w + ox];
+        }
+    }
+    return reinterpret_cast<jlong>(out);
+}
+
+JNIEXPORT void JNICALL Java_com_abhiproooo_cartoon_engine_NativeEngine_nativeFlip(
+        JNIEnv*, jclass, jlong handle, jboolean horizontal) {
+    Layer* L = layer_from(handle);
+    if (!L) return;
+    std::vector<Pixel> src = L->px;
+    for (int y = 0; y < L->h; ++y) {
+        for (int x = 0; x < L->w; ++x) {
+            int sx = horizontal ? (L->w - 1 - x) : x;
+            int sy = horizontal ? y : (L->h - 1 - y);
+            L->px[y * L->w + x] = src[sy * L->w + sx];
+        }
+    }
+}
+
 } // extern "C"
