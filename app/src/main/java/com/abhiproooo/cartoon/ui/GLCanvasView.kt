@@ -205,7 +205,9 @@ class GLCanvasView @JvmOverloads constructor(
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
             GLES20.glUniform1i(texUniform, 0)
-            GLES20.glUniform4fv(rectUniform, 1, rect(canvasRect, view.width, view.height))
+            val rectBuf = ByteBuffer.allocateDirect(16).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            rectBuf.put(rect(canvasRect, view.width, view.height)); rectBuf.position(0)
+            GLES20.glUniform4fv(rectUniform, 1, rectBuf)
             GLES20.glUniform1i(modeUniform, if (s.background == BackgroundPreset.TRANSPARENT) 1 else 0)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6)
         }

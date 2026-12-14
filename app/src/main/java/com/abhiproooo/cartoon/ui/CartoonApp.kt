@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
@@ -278,7 +279,7 @@ private fun TimelinePanel(s: CartoonState, height: Float, onHeight: (Float) -> U
 @Composable
 private fun TrackHeader(label: String, onClick: () -> Unit) {
     Box(Modifier.padding(4.dp).size(80.dp, 54.dp).clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFFEAEAEA)).clickable(onClick), contentAlignment = Alignment.Center) {
+            .background(Color(0xFFEAEAEA)).clickable { onClick() }, contentAlignment = Alignment.Center) {
         Text(label, color = Color(0xFF222222), fontSize = 15.sp)
     }
 }
@@ -300,7 +301,7 @@ private fun BottomActionBar(s: CartoonState, clipboard: androidx.compose.runtime
 
 @Composable
 private fun Action(icon: ImageVector, label: String, click: () -> Unit) {
-    Column(Modifier.clickable(click).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.clickable { click() }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, label, tint = Color(0xFFAAAAAA), modifier = Modifier.size(22.dp))
         Text(label, color = Color(0xFFAAAAAA), fontSize = 10.sp)
     }
