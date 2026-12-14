@@ -1,6 +1,6 @@
 package com.abhiproooo.cartoon.model
 
-/** Tools available in the draw toolbar (Flipaclip-style). */
+/** Tools available in the draw toolbar. */
 enum class Tool(val label: String) {
     BRUSH("Brush"),
     ERASER("Eraser"),
