@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cartoon — Frame-by-Frame Animation Studio</title>
+<meta name="description" content="Cartoon is a free, open-source 2D frame-by-frame animation app for Android. Draw, animate with onion skin, layers, a full brush library and export GIFs." />
+<style>
+  :root {
+    --bg: #0b0b10;
+    --surface: #15151d;
+    --surface-2: #1d1d29;
+    --primary: #7c5cfc;
+    --primary-2: #b06bff;
+    --accent: #00e5c4;
+    --text: #f4f2ff;
+    --muted: #a7a3bd;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .glow {
+    position: fixed; inset: 0; pointer-events: none; z-index: -1;
+    background: radial-gradient(60% 40% at 15% 0%, rgba(124,92,252,.22), transparent 70%),
+                radial-gradient(50% 40% at 90% 10%, rgba(0,229,196,.12), transparent 70%);
+  }
+  .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  header {
+    position: sticky; top: 0; z-index: 50;
+    backdrop-filter: blur(14px);
+    background: rgba(11,11,16,.7);
+    border-bottom: 1px solid rgba(255,255,255,.07);
+  }
+  nav { display: flex; align-items: center; justify-content: space-between; height: 72px; }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 22px; letter-spacing: -.4px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 11px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-2));
+    display: grid; place-items: center; font-size: 20px;
+    box-shadow: 0 8px 24px rgba(124,92,252,.4);
+  }
+  .nav-links { display: flex; gap: 28px; align-items: center; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-size: 15px; transition: .2s; }
+  .nav-links a:hover { color: var(--text); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 13px 24px; border-radius: 12px; font-weight: 700; font-size: 15px;
+    text-decoration: none; border: 1px solid transparent; cursor: pointer; transition: .2s;
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--primary), var(--primary-2)); color: #fff; box-shadow: 0 10px 30px rgba(124,92,252,.35); }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 14px 38px rgba(124,92,252,.5); }
+  .btn-ghost { background: var(--surface-2); color: var(--text); border-color: rgba(255,255,255,.1); }
+  .btn-ghost:hover { background: #262636; }
+
+  .hero { text-align: center; padding: 96px 0 64px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px;
+    background: rgba(124,92,252,.12); border: 1px solid rgba(124,92,252,.35);
+    border-radius: 100px; color: var(--primary-2); font-size: 13px; font-weight: 700;
+    margin-bottom: 24px;
+  }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+  h1 {
+    font-size: clamp(42px, 7vw, 76px); line-height: 1.05; letter-spacing: -2px;
+    font-weight: 850; margin-bottom: 22px;
+  }
+  h1 .grad {
+    background: linear-gradient(120deg, var(--primary-2), var(--accent));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero p { font-size: 19px; color: var(--muted); max-width: 680px; margin: 0 auto 36px; }
+  .hero-actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+
+  .showcase { padding: 20px 0 80px; }
+  .frame {
+    position: relative; border-radius: 24px; overflow: hidden;
+    background: linear-gradient(145deg, var(--surface-2), var(--surface));
+    border: 1px solid rgba(255,255,255,.08);
+    box-shadow: 0 30px 80px rgba(0,0,0,.5);
+    aspect-ratio: 16/8;
+    display: grid; place-items: center;
+  }
+  .frame-inner {
+    display: flex; gap: 14px; align-items: center; justify-content: center;
+    transform: scale(.9);
+  }
+  .mock-toolbar {
+    display: flex; flex-direction: column; gap: 10px; padding: 14px;
+    background: rgba(255,255,255,.04); border-radius: 16px;
+  }
+  .mock-tool { width: 40px; height: 40px; border-radius: 10px; background: rgba(255,255,255,.08); display: grid; place-items: center; font-size: 18px; }
+  .mock-tool.active { background: var(--primary); box-shadow: 0 6px 18px rgba(124,92,252,.5); }
+  .mock-canvas {
+    width: 340px; height: 300px; border-radius: 14px;
+    background: #fff; position: relative; overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.05);
+  }
+  .mock-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .mock-timeline {
+    display: flex; gap: 8px; padding: 12px; background: rgba(255,255,255,.04); border-radius: 16px;
+  }
+  .mock-frame { width: 52px; height: 52px; border-radius: 8px; background: #fff; border: 3px solid transparent; }
+  .mock-frame.active { border-color: var(--primary); }
+
+  section { padding: 72px 0; }
+  .section-title { text-align: center; margin-bottom: 48px; }
+  .section-title h2 { font-size: clamp(30px, 5vw, 46px); letter-spacing: -1px; margin-bottom: 12px; }
+  .section-title p { color: var(--muted); font-size: 17px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+  .card {
+    background: var(--surface); border: 1px solid rgba(255,255,255,.07);
+    border-radius: var(--radius); padding: 28px; transition: .25s;
+  }
+  .card:hover { transform: translateY(-5px); border-color: rgba(124,92,252,.5); box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+  .card .icon { font-size: 30px; margin-bottom: 14px; }
+  .card h3 { font-size: 19px; margin-bottom: 8px; }
+  .card p { color: var(--muted); font-size: 15px; }
+
+  .cta {
+    margin: 40px auto 0; text-align: center; padding: 64px 24px;
+    border-radius: 24px;
+    background: linear-gradient(135deg, rgba(124,92,252,.18), rgba(0,229,196,.1));
+    border: 1px solid rgba(124,92,252,.3);
+  }
+  .cta h2 { font-size: 34px; margin-bottom: 12px; }
+
+  footer { border-top: 1px solid rgba(255,255,255,.07); padding: 32px 0; text-align: center; color: var(--muted); }
+  footer a { color: var(--primary-2); text-decoration: none; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  @media (max-width: 700px) {
+    .nav-links a:not(.btn) { display: none; }
+    .mock-canvas { width: 240px; height: 220px; }
+    .frame-inner { transform: scale(.7); }
+  }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+
+<header>
+  <div class="container">
+    <nav>
+      <div class="brand"><span class="logo">🎨</span> Cartoon</div>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#workflow">Workflow</a>
+        <a href="https://github.com/abhiproooo/cartoon" target="_blank" class="btn btn-ghost">GitHub ⭐</a>
+        <a href="https://github.com/abhiproooo/cartoon/actions" target="_blank" class="btn btn-primary">Get the APK</a>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="container">
+    <section class="hero">
+      <span class="badge"><span class="dot"></span> Open source · Free · Built with Kotlin + C++</span>
+      <h1>Bring your drawings<br><span class="grad">to life, frame by frame.</span></h1>
+      <p>Cartoon is a professional 2D animation studio for Android. Sketch, animate with onion skin, stack layers, pick from a full brush library, and export your cartoon as a GIF — all on your phone.</p>
+      <div class="hero-actions">
+        <a href="https://github.com/abhiproooo/cartoon/actions" target="_blank" class="btn btn-primary">⬇ Download APK</a>
+        <a href="https://github.com/abhiproooo/cartoon" target="_blank" class="btn btn-ghost">View source</a>
+      </div>
+    </section>
+
+    <div class="showcase">
+      <div class="frame">
+        <div class="frame-inner">
+          <div class="mock-toolbar">
+            <div class="mock-tool active">🖌️</div>
+            <div class="mock-tool">🧽</div>
+            <div class="mock-tool">🪣</div>
+            <div class="mock-tool">✏️</div>
+            <div class="mock-tool">🎨</div>
+            <div class="mock-tool">�Layers</div>
+          </div>
+          <div class="mock-canvas">
+            <svg viewBox="0 0 340 300" preserveAspectRatio="xMidYMid slice">
+              <rect width="340" height="300" fill="#fdfcff"/>
+              <circle cx="170" cy="130" r="62" fill="#ffcc4d"/>
+              <path d="M120 150 Q170 90 220 150" stroke="#333" stroke-width="6" fill="none" stroke-linecap="round"/>
+              <circle cx="150" cy="125" r="6" fill="#333"/><circle cx="190" cy="125" r="6" fill="#333"/>
+              <path d="M150 155 Q170 175 190 155" stroke="#333" stroke-width="5" fill="none" stroke-linecap="round"/>
+              <path d="M90 260 Q170 190 250 260 Z" fill="#7c5cfc" opacity=".8"/>
+              <path d="M55 300 Q170 210 285 300 Z" fill="#b06bff" opacity=".5"/>
+            </svg>
+          </div>
+          <div class="mock-timeline">
+            <div class="mock-frame active"></div>
+            <div class="mock-frame"></div>
+            <div class="mock-frame"></div>
+            <div class="mock-frame"></div>
+            <div class="mock-frame"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section id="features">
+      <div class="section-title">
+        <h2>Everything you need to animate</h2>
+        <p>A complete frame-by-frame toolkit, designed for touch.</p>
+      </div>
+      <div class="grid">
+        <div class="card"><div class="icon">🖌️</div><h3>Full brush library</h3><p>Pen, pencil, marker, airbrush, watercolor, eraser, smudge and blur — each with size, opacity and stabilizer controls.</p></div>
+        <div class="card"><div class="icon">🧅</div><h3>Onion skin</h3><p>See the frame before and after as tinted ghost layers so your in-betweening stays smooth and accurate.</p></div>
+        <div class="card"><div class="icon">🗂️</div><h3>Layers system</h3><p>Add, hide, lock and clear layers. Composite in native code for fast, responsive drawing.</p></div>
+        <div class="card"><div class="icon">🎞️</div><h3>Frame timeline</h3><p>Add, copy, paste, clone and delete frames. Scrub the filmstrip and set the FPS for your animation.</p></div>
+        <div class="card"><div class="icon">🎨</div><h3>Colour studio</h3><p>Curated swatches, background styles, hex-ready colours and an eyedropper for sampling any pixel.</p></div>
+        <div class="card"><div class="icon">▦</div><h3>Grid &amp; backgrounds</h3><p>White, black, paper, grid and transparent backgrounds for every animation style.</p></div>
+        <div class="card"><div class="icon">🔤</div><h3>Text tool</h3><p>Drop text onto any frame with your chosen size and colour for titles and dialogue.</p></div>
+        <div class="card"><div class="icon">🎬</div><h3>GIF export</h3><p>Turn your frames into an animated GIF at your chosen frame rate with the built-in encoder.</p></div>
+        <div class="card"><div class="icon">⚡</div><h3>Native performance</h3><p>A C++ engine handles stroke rasterisation, flood fill, blending and compositing while Kotlin drives the UI.</p></div>
+      </div>
+    </section>
+
+    <section id="workflow">
+      <div class="section-title">
+        <h2>How it works</h2>
+        <p>From blank canvas to cartoon in four steps.</p>
+      </div>
+      <div class="grid">
+        <div class="card"><div class="icon">1️⃣</div><h3>Draw a frame</h3><p>Pick a brush, choose a colour and sketch on the canvas. Every stroke is rasterised in C++.</p></div>
+        <div class="card"><div class="icon">2️⃣</div><h3>Add the next frame</h3><p>Use the filmstrip's + button. Turn on onion skin to see where your last stroke ended.</p></div>
+        <div class="card"><div class="icon">3️⃣</div><h3>Play it back</h3><p>Hit play to preview your animation at the FPS you set, then tweak timing frame by frame.</p></div>
+        <div class="card"><div class="icon">4️⃣</div><h3>Export &amp; share</h3><p>Export a GIF and share your cartoon with the world.</p></div>
+      </div>
+
+      <div class="cta">
+        <h2>Ready to animate?</h2>
+        <p style="color:var(--muted);margin-bottom:22px">Cartoon is open source under the MIT / Apache-2.0 licenses. Builds are compiled automatically on GitHub Actions.</p>
+        <a href="https://github.com/abhiproooo/cartoon/actions" target="_blank" class="btn btn-primary">Get the latest build</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="container">
+    Made with ❤️ for animators. <a href="https://github.com/abhiproooo/cartoon" target="_blank">github.com/abhiproooo/cartoon</a>
+    <br /><span class="mono" style="font-size:13px">Kotlin · C++ · Jetpack Compose · GitHub Actions</span>
+  </div>
+</footer>
+</body>
+</html>
